@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "npx --yes hyperframes@0.9.6 preview",
+    "dev": "node init && npx --yes hyperframes@0.9.6 preview",
     "check": "npx --yes hyperframes@0.9.6 check",
     "render": "npx --yes hyperframes@0.9.6 render",
     "publish": "npx --yes hyperframes@0.9.6 publish"

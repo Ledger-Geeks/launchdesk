@@ -13,7 +13,6 @@ dist-ssr
 *.local
 
 # Editor directories and files
-.vscode/*
 !.vscode/extensions.json
 .idea
 .DS_Store
@@ -22,7 +21,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
-.env
 .bun/
 node_modules/
 .bun/
@@ -31,3 +29,4 @@ dist
 .playwright-mcp/
 .vercel
 *.tsbuildinfo
+config.bat
