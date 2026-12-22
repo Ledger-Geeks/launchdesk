@@ -31,3 +31,5 @@ dist
 .playwright-mcp/
 .vercel
 *.tsbuildinfo
+
+graphify-out/

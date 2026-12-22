@@ -19,7 +19,9 @@ function devApi(): Plugin {
         }))
         res.statusCode = response.status
         response.headers.forEach((value, key) => res.setHeader(key, value))
-        res.end(await response.text())
+        // Stream it, so the waiting heartbeat reaches the browser as it does in production.
+        for await (const chunk of response.body ?? []) res.write(chunk)
+        res.end()
       })
     },
   }

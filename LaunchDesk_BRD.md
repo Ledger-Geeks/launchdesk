@@ -121,6 +121,8 @@ These are product targets for this version. They are not yet measured in product
 | FR-24 | The Landing page tab shall let the user download the page as `landing-page.html`. |
 | FR-25 | The system shall return the user to an empty landing page when they click "New idea". |
 | FR-26 | The system shall show the results view correctly even if the AI leaves out a list in any section (the list is shown as empty instead of crashing). |
+| FR-27 | The server shall refuse input that does not describe an idea (random characters or gibberish) with a clear message (HTTP 422), and shall not generate a brief for it. |
+| FR-28 | The server shall generate at most 2 briefs at the same time by default, make further requests wait their turn (up to 9 minutes, keeping the connection alive while they wait), and retry temporary AI failures up to 3 attempts in total. |
 
 ---
 
@@ -189,12 +191,13 @@ These are product targets for this version. They are not yet measured in product
 
 - The results view is a separate code chunk, downloaded while the AI is working, so the first page stays small (72 KB gzipped JavaScript).
 - One AI request per brief. There is no streaming or multi-step chain.
-- The server stops waiting for the AI after 120 seconds.
+- The server stops waiting for one AI attempt after 120 seconds, and for a whole request (waiting, plus retries) after 9 minutes.
 
 ### Reliability
 
 - The AI is asked for a JSON-only response, and the server checks the response shape before returning it.
 - The interface handles missing lists in any section without crashing.
+- Requests made at the same time wait their turn, and temporary AI failures are retried automatically.
 - Every failure path returns a readable message, and the user can retry right away.
 
 ### Usability and accessibility
@@ -244,7 +247,7 @@ These are product targets for this version. They are not yet measured in product
 
 **How the parts connect.** The browser app is a static React build. When the user submits an idea, the app sends only the idea text to `/api/blueprint`. The server function runs every check, then calls OpenAI with the API key that only the server knows. OpenAI returns the brief as JSON. The server confirms it has all eight sections and sends it back to the browser, which shows it in tabs. No database is involved, and nothing is stored.
 
-**Local and deployed setups.** Locally, `npm run dev` runs the same server function inside the Vite dev server, so no extra tools are needed. On Vercel, the `dist` folder is served as static files and `api/blueprint.ts` runs as a serverless function. `vercel.json` adds the security headers.
+**Local and deployed setups.** Locally, `npm run dev` runs the same server function inside the Vite dev server, so no extra tools are needed. On Vercel, the `dist` folder is served as static files and `api/blueprint.ts` runs as a serverless function. `vercel.json` adds the security headers. On an nginx server, `deploy/nginx-launchdesk.conf` adds the same headers.
 
 ---
 
@@ -274,7 +277,7 @@ These are product targets for this version. They are not yet measured in product
 
 | Service | Used for | Notes |
 |---|---|---|
-| **OpenAI API** (`api.openai.com/v1/chat/completions`) | Generating the full brief from the idea | Called only from the server. Key set in `OPENAI_API_KEY`, model in `OPENAI_MODEL`. JSON response mode, 16,000-token output limit, 120-second timeout. |
+| **OpenAI API** (`api.openai.com/v1/chat/completions`) | Generating the full brief from the idea | Called only from the server. Key set in `OPENAI_API_KEY`, model in `OPENAI_MODEL`. JSON response mode, 10,000-token output limit, 120-second timeout. |
 | **Google Fonts** (`fonts.googleapis.com`, `fonts.gstatic.com`) | Loading the Archivo, Geist and Geist Mono fonts | The only external sources allowed by the Content-Security-Policy. |
 | **Vercel** | Hosting the static site and the serverless function, and applying security headers | Environment variables are set in the Vercel project settings. |
 
@@ -340,6 +343,7 @@ One request produces one Blueprint. A Blueprint contains exactly one of each of 
 
 ### Constraints
 
+- **Parallel briefs need provider credit.** OpenRouter reserves the full cost of every running brief. With low credit, briefs run one after another (about 80 seconds each), so later users wait longer. After 9 minutes of waiting they see a "busy" message.
 - **Cloud AI only.** This version calls the OpenAI API. It does not run on a local Ollama model, because the API address is fixed to OpenAI. Supporting Ollama would need a configurable base URL, and a local model would have to reliably return the full JSON schema.
 - **Rate limit is per server instance.** On Vercel, separate instances keep separate counts, and counts reset on cold start. This is accepted for v1.0. A shared store such as Vercel Firewall rules or Redis is the upgrade path.
 - **Generation time** depends on the AI model and its current load. It can approach the 120-second timeout for long briefs.
@@ -362,6 +366,9 @@ One request produces one Blueprint. A Blueprint contains exactly one of each of 
 | 10 | `package.json` had a stray `"main": "eslint.config.js"` field and an ISC license that conflicted with the MIT license file. | Removed the stray field and set the license to MIT. |
 | 11 | Running locally required the hosted setup. | `npm run dev` now also serves `/api/blueprint`, so no extra CLI is needed. |
 | 12 | No automated checks. | Added `npm run check:api`, which tests every security path of the API. |
+| 13 | Most briefs failed when several users asked at the same time. | Requests wait their turn, and temporary AI failures are retried. |
+| 14 | The nginx server sent no security headers, because `vercel.json` only works on Vercel. | Added `deploy/nginx-launchdesk.conf` with the same headers. |
+| 15 | A nonsense idea got a confident, invented brief. | Input that is not an idea is refused with a clear message. |
 
 ---
 
@@ -376,7 +383,7 @@ One request produces one Blueprint. A Blueprint contains exactly one of each of 
 | AI-generated page contains harmful script or form | Script runs inside our site | Fully sandboxed preview (`sandbox=""`) and a Content-Security-Policy. The prompt also forbids scripts and external resources. |
 | Prompt injection inside the idea text | Model ignores the schema or produces unwanted output | Idea is wrapped as quoted data, and the prompt tells the model never to follow instructions in it. Server checks the output shape. |
 | Users treat AI estimates as facts | Bad business decisions | FAQ states the numbers are estimates and should be verified with real sources. |
-| AI provider is slow or unavailable | Long waits or failures | 120-second timeout, generic error message, and the user can retry. Model can be changed through `OPENAI_MODEL` without code changes. |
+| AI provider is slow or unavailable | Long waits or failures | Automatic retries, 120-second timeout per attempt, generic error message, and the user can retry. Model can be changed through `OPENAI_MODEL` without code changes. |
 | Model is deprecated or renamed | All requests fail | Model is set by environment variable, so it can be switched without a release. |
 
 ---
