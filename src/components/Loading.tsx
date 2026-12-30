@@ -33,7 +33,7 @@ export default function Loading() {
       <main className="grid min-h-[calc(100dvh-72px)] items-center gap-10 py-12 lg:grid-cols-[1fr_1.3fr]">
         <div>
           <h1 className="font-display text-4xl font-black leading-[0.95] text-ink md:text-5xl">Drafting your brief</h1>
-          <p className="mt-2 text-sm text-ink-faint">This can take a minute or two.</p>
+          <p className="mt-2 text-sm text-ink-faint">This can take a minute or two, longer when many people are using LaunchDesk.</p>
           <ol className="mt-8 space-y-3" aria-live="polite">
             {STAGES.map((stage, i) => (
               <li key={stage} className={`flex items-center gap-3 text-sm transition-colors ${i < current ? 'text-ink-faint' : i === current ? 'text-ink' : 'text-ink/25'}`}>

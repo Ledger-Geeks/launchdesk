@@ -51,7 +51,8 @@
 - Requests are checked for same origin, body size and idea length (10-2000 chars), and limited to `AI_DAILY_LIMIT` (default 5) AI requests per IP per UTC day. The count is in memory, so on Vercel it is per instance and approximate.
 - Provider errors are logged on the server only. The client gets a generic message.
 - The AI-generated landing page renders in an `<iframe sandbox="">`, so its scripts, forms and same-origin access are all blocked.
-- `vercel.json` sets CSP, HSTS, `nosniff`, Referrer-Policy and Permissions-Policy headers.
+- Text that is not a startup idea is refused with a clear message instead of getting an invented brief.
+- `vercel.json` (Vercel) and `deploy/nginx-launchdesk.conf` (nginx) set the same CSP, HSTS, `nosniff`, Referrer-Policy and Permissions-Policy headers.
 - **Also do this:** set a credit limit on your OpenRouter API key. It is the only hard cap on spend.
 
 ---
@@ -83,7 +84,9 @@ npm run check:api
 
 ### Deploy
 
-Import the repo in Vercel, then set `OPENROUTER_API_KEY` (and optionally `OPENROUTER_MODEL`, `AI_DAILY_LIMIT`) under Project → Settings → Environment Variables.
+Import the repo in Vercel, then set `OPENROUTER_API_KEY` (and optionally `OPENROUTER_MODEL`, `AI_DAILY_LIMIT`, `AI_MAX_CONCURRENT`) under Project → Settings → Environment Variables.
+
+On an nginx server, include `deploy/nginx-launchdesk.conf` in the site's `server` block. It adds the security headers and a proxy timeout that fits the API keep-alive bytes.
 
 ---
 
@@ -93,6 +96,8 @@ Import the repo in Vercel, then set `OPENROUTER_API_KEY` (and optionally `OPENRO
 launchdesk/
 ├── api/
 │   └── blueprint.ts        # server: key, prompt, validation, daily AI limit
+├── deploy/
+│   └── nginx-launchdesk.conf  # security headers + timeout for nginx
 ├── scripts/
 │   └── check-api.ts        # runnable security checks for the API
 ├── src/
